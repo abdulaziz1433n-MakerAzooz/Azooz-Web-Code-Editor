@@ -2,11 +2,14 @@ package com.azooz.webcodeeditor
 
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +90,8 @@ private fun CodeEditorApp() {
     var css by remember { mutableStateOf(prefs.getString("css", defaultCss) ?: defaultCss) }
     var js by remember { mutableStateOf(prefs.getString("js", defaultJs) ?: defaultJs) }
     var message by remember { mutableStateOf("جاهز للتحرير") }
+    var showingPreview by remember { mutableStateOf(false) }
+    var previewVersion by remember { mutableStateOf(0) }
 
     fun currentCode(): String = when (selectedFile) {
         CodeFile.HTML -> html
@@ -143,10 +148,32 @@ private fun CodeEditorApp() {
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { showingPreview = false },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (!showingPreview) Color(0xFF1677D2) else Color.White,
+                        contentColor = if (!showingPreview) Color.White else Color(0xFF42617D)
+                    )
+                ) { Text("المحرر") }
+                Button(
+                    onClick = { showingPreview = true; previewVersion++ },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (showingPreview) Color(0xFF1677D2) else Color.White,
+                        contentColor = if (showingPreview) Color.White else Color(0xFF42617D)
+                    )
+                ) { Text("معاينة الموقع") }
+            }
+
+            if (!showingPreview) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CodeFile.entries.forEach { file ->
                     val active = selectedFile == file
                     Button(
-                        onClick = { selectedFile = file },
+                        onClick = { selectedFile = file; showingPreview = false },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (active) Color(0xFF1677D2) else Color.White,
                             contentColor = if (active) Color.White else Color(0xFF42617D)
@@ -157,6 +184,49 @@ private fun CodeEditorApp() {
                 }
             }
 
+            }
+
+            if (showingPreview) {
+                Card(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("معاينة الموقع", color = Color(0xFF126BC1), fontSize = 14.sp)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { previewVersion++ }) { Text("تحديث") }
+                        }
+                        key(previewVersion) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { ctx ->
+                                    WebView(ctx).apply {
+                                        webViewClient = WebViewClient()
+                                        settings.javaScriptEnabled = true
+                                        settings.domStorageEnabled = false
+                                        settings.allowFileAccess = false
+                                        settings.allowContentAccess = false
+                                        settings.blockNetworkLoads = true
+                                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                                        loadDataWithBaseURL(
+                                            "https://preview.local/",
+                                            buildPreviewHtml(html, css, js),
+                                            "text/html",
+                                            "UTF-8",
+                                            null
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            } else {
             Card(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
@@ -219,6 +289,9 @@ private fun CodeEditorApp() {
                 }
             }
 
+            }
+
+            if (!showingPreview) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { importLauncher.launch(arrayOf("text/*", "application/octet-stream")) },
@@ -232,8 +305,26 @@ private fun CodeEditorApp() {
                 ) { Text("تصدير الملف") }
             }
             Text(message, color = Color(0xFF55718D), fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
         }
     }
+}
+
+
+private fun buildPreviewHtml(html: String, css: String, js: String): String {
+    var page = html
+        .replace(Regex("""<link\\b[^>]*href=["']style\\.css["'][^>]*>""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""<script\\b[^>]*src=["']script\\.js["'][^>]*>\\s*</script>""", RegexOption.IGNORE_CASE), "")
+
+    val styleTag = "<style>\\n$css\\n</style>"
+    val scriptTag = "<script>\\n$js\\n</script>"
+    page = if (Regex("</head>", RegexOption.IGNORE_CASE).containsMatchIn(page)) {
+        page.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE), "$styleTag\\n</head>")
+    } else "$styleTag\\n$page"
+
+    return if (Regex("</body>", RegexOption.IGNORE_CASE).containsMatchIn(page)) {
+        page.replaceFirst(Regex("</body>", RegexOption.IGNORE_CASE), "$scriptTag\\n</body>")
+    } else "$page\\n$scriptTag"
 }
 
 private const val defaultHtml = """<!DOCTYPE html>
