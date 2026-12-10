@@ -314,18 +314,18 @@ private fun CodeEditorApp() {
 
 private fun buildPreviewHtml(html: String, css: String, js: String): String {
     var page = html
-        .replace(Regex("""<link\\b[^>]*href=["']style\\.css["'][^>]*>""", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("""<script\\b[^>]*src=["']script\\.js["'][^>]*>\\s*</script>""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""<link\b[^>]*href=["']style\.css["'][^>]*>""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""<script\b[^>]*src=["']script\.js["'][^>]*>\s*</script>""", RegexOption.IGNORE_CASE), "")
 
-    val styleTag = "<style>\\n$css\\n</style>"
-    val scriptTag = "<script>\\n$js\\n</script>"
+    val styleTag = "<style>\n$css\n</style>"
+    val scriptTag = "<script>\n$js\n</script>"
     page = if (Regex("</head>", RegexOption.IGNORE_CASE).containsMatchIn(page)) {
-        page.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE), "$styleTag\\n</head>")
-    } else "$styleTag\\n$page"
+        page.replaceFirst(Regex("</head>", RegexOption.IGNORE_CASE), "$styleTag\n</head>")
+    } else "$styleTag\n$page"
 
     return if (Regex("</body>", RegexOption.IGNORE_CASE).containsMatchIn(page)) {
-        page.replaceFirst(Regex("</body>", RegexOption.IGNORE_CASE), "$scriptTag\\n</body>")
-    } else "$page\\n$scriptTag"
+        page.replaceFirst(Regex("</body>", RegexOption.IGNORE_CASE), "$scriptTag\n</body>")
+    } else "$page\n$scriptTag"
 }
 
 private const val defaultHtml = """<!DOCTYPE html>
